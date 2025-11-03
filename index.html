@@ -106,43 +106,96 @@
       const path = require('path');
       const fs = require('fs');
       
-      // Find Monaco in node_modules
-      function findMonacoPath() {
+      // Find Monaco in various locations (dev and production)
+      async function findMonacoPath() {
         const possibilities = [
+          // Development paths
           path.join(__dirname, '../node_modules/monaco-editor/min/vs'),
           path.join(process.cwd(), 'node_modules/monaco-editor/min/vs')
         ];
         
+        // Check development paths first
         for (const p of possibilities) {
-          const loaderPath = path.join(p, 'loader.js');
-          if (fs.existsSync(loaderPath)) {
-            console.log('Found Monaco at:', p);
-            return p;
+          try {
+            const loaderPath = path.join(p, 'loader.js');
+            if (fs.existsSync(loaderPath)) {
+              console.log('Found Monaco at (dev):', p);
+              return p;
+            }
+          } catch (e) {
+            // Continue checking other paths
           }
         }
+        
+        // In production, get paths from main process
+        if (typeof window !== 'undefined' && window.electronAPI) {
+          try {
+            const resourcesPath = await window.electronAPI.getResourcesPath();
+            const appPath = await window.electronAPI.getAppPath();
+            
+            console.log('Resources path:', resourcesPath);
+            console.log('App path:', appPath);
+            
+            // Add production paths
+            const prodPossibilities = [
+              // From app.asar (if bundled)
+              path.join(appPath, 'node_modules/monaco-editor/min/vs'),
+              // From extraResources
+              path.join(resourcesPath, 'monaco-editor/vs'),
+              // Alternative resource paths
+              path.join(resourcesPath, 'monaco-editor', 'vs'),
+              path.join(path.dirname(appPath), 'resources', 'monaco-editor', 'vs'),
+              path.join(path.dirname(appPath), 'monaco-editor', 'vs')
+            ];
+            
+            possibilities.push(...prodPossibilities);
+            
+            // Check production paths
+            for (const p of possibilities) {
+              try {
+                const loaderPath = path.join(p, 'loader.js');
+                if (fs.existsSync(loaderPath)) {
+                  console.log('Found Monaco at (prod):', p);
+                  return p;
+                }
+              } catch (e) {
+                // Continue checking other paths
+              }
+            }
+          } catch (e) {
+            console.log('Could not get paths from main process:', e.message);
+          }
+        }
+        
         return null;
       }
       
-      const monacoPath = findMonacoPath();
-      
-      if (!monacoPath) {
-        console.error('Monaco Editor not found in node_modules!');
-        console.error('Please run: npm install monaco-editor');
+      findMonacoPath().then(monacoPath => {
+        if (!monacoPath) {
+          console.error('Monaco Editor not found!');
+          console.error('Checked all possible locations.');
+          loadRenderer();
+          return;
+        }
+        
+        loadMonacoFromPath(monacoPath);
+      }).catch(err => {
+        console.error('Error finding Monaco path:', err);
         loadRenderer();
-        return;
-      }
+      });
       
-      // Read and execute Monaco's loader
-      const loaderPath = path.join(monacoPath, 'loader.js');
-      try {
-        const loaderCode = fs.readFileSync(loaderPath, 'utf-8');
-        console.log('Monaco loader code read, executing...');
-        
-        // Execute loader in global scope
-        eval(loaderCode);
-        
-        // Wait for AMD require to be available
-        setTimeout(function() {
+      function loadMonacoFromPath(monacoPath) {
+        // Read and execute Monaco's loader
+        const loaderPath = path.join(monacoPath, 'loader.js');
+        try {
+          const loaderCode = fs.readFileSync(loaderPath, 'utf-8');
+          console.log('Monaco loader code read, executing...');
+          
+          // Execute loader in global scope
+          eval(loaderCode);
+          
+          // Wait for AMD require to be available
+          setTimeout(function() {
           // Find AMD require (Monaco's loader creates it)
           let amdRequire = null;
           
@@ -206,10 +259,11 @@
             console.error('Exception loading Monaco:', e);
             loadRenderer();
           }
-        }, 200);
-      } catch (error) {
-        console.error('Error reading/executing Monaco loader:', error);
-        loadRenderer();
+          }, 200);
+        } catch (error) {
+          console.error('Error reading/executing Monaco loader:', error);
+          loadRenderer();
+        }
       }
       
       function loadRenderer() {
