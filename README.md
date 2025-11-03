@@ -235,7 +235,21 @@ jsTinker is designed as a desktop alternative to online JavaScript playgrounds, 
 
 ## Screenshots & Demo
 
-*Add screenshots here to showcase the application interface*
+![jsTinker Main Interface](screenshots/Screenshot%20from%202025-11-03%2016-53-22.png)
+
+*Main interface showing the code editor and output panel*
+
+![Code Execution Example](screenshots/Screenshot%20from%202025-11-03%2017-07-25.png)
+
+*Example of code execution with auto-run enabled*
+
+![Snippets Panel](screenshots/Screenshot%20from%202025-11-03%2017-07-33.png)
+
+*Managing and organizing code snippets*
+
+![Settings and Configuration](screenshots/Screenshot%20from%202025-11-03%2017-07-46.png)
+
+*Settings panel with customization options*
 
 ## System Requirements
 
@@ -300,6 +314,7 @@ Contributions are welcome! Feel free to:
 - Built with [Electron](https://www.electronjs.org/)
 - Uses [Monaco Editor](https://microsoft.github.io/monaco-editor/) (the editor powering VS Code)
 - Inspired by the need for a desktop JavaScript playground
+- This project was vibe coded using AI assistance 🤖✨
 
 ## Related Projects & Alternatives
 

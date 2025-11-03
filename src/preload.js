@@ -18,6 +18,8 @@ if (typeof window !== 'undefined') {
     executeCode: (code, userDataPath, magicComments) => ipcRenderer.invoke('execute-code', code, userDataPath, magicComments),
     stopExecution: () => ipcRenderer.invoke('stop-execution'),
     listInstalledPackages: () => ipcRenderer.invoke('list-installed-packages'),
-    showMessageBox: (options) => ipcRenderer.invoke('show-message-box', options)
+    showMessageBox: (options) => ipcRenderer.invoke('show-message-box', options),
+    getResourcesPath: () => ipcRenderer.invoke('get-resources-path'),
+    getAppPath: () => ipcRenderer.invoke('get-app-path')
   };
 }

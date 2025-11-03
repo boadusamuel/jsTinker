@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs').promises;
+const fsSync = require('fs');
 const { spawn } = require('child_process');
 
 let mainWindow;
@@ -76,6 +77,14 @@ app.on('window-all-closed', () => {
 
 // IPC Handlers
 ipcMain.handle('get-user-data-path', () => userDataPath);
+
+ipcMain.handle('get-resources-path', () => {
+  return process.resourcesPath || app.getAppPath();
+});
+
+ipcMain.handle('get-app-path', () => {
+  return app.getAppPath();
+});
 
 ipcMain.handle('read-file', async (event, filePath) => {
   try {
@@ -240,6 +249,98 @@ ipcMain.handle('save-settings', async (event, settings) => {
 });
 
 let executionProcesses = new Map();
+
+// Function to find Node.js executable
+async function findNodeExecutable() {
+  const { exec } = require('child_process');
+  const { promisify } = require('util');
+  const execAsync = promisify(exec);
+  
+  return new Promise((resolve) => {
+    let resolved = false;
+    
+    const tryResolve = (nodePath) => {
+      if (!resolved) {
+        resolved = true;
+        resolve(nodePath);
+      }
+    };
+    
+    // 1. Check nvm paths first (most common for development)
+    const homeDir = process.env.HOME || process.env.USERPROFILE || '';
+    if (homeDir) {
+      try {
+        const nvmDir = path.join(homeDir, '.nvm', 'versions', 'node');
+        if (fsSync.existsSync(nvmDir)) {
+          const versions = fsSync.readdirSync(nvmDir);
+          // Sort versions descending and try the latest
+          const sortedVersions = versions.sort((a, b) => {
+            return b.localeCompare(a, undefined, { numeric: true });
+          });
+          
+          for (const version of sortedVersions) {
+            const nodePath = path.join(nvmDir, version, 'bin', 'node');
+            if (fsSync.existsSync(nodePath)) {
+              console.log('Found Node.js in nvm:', nodePath);
+              tryResolve(nodePath);
+              return;
+            }
+          }
+        }
+      } catch (e) {
+        console.log('Error checking nvm paths:', e.message);
+      }
+    }
+    
+    // 2. Try using which/where command
+    const command = process.platform === 'win32' ? 'where node' : 'which node';
+    execAsync(command)
+      .then(({ stdout }) => {
+        const nodePath = stdout.trim().split('\n')[0];
+        if (nodePath && fsSync.existsSync(nodePath)) {
+          console.log('Found Node.js via which/where:', nodePath);
+          tryResolve(nodePath);
+          return;
+        }
+        checkCommonPaths();
+      })
+      .catch(() => {
+        checkCommonPaths();
+      });
+    
+    function checkCommonPaths() {
+      // 3. Common system paths
+      const commonPaths = process.platform === 'win32'
+        ? [
+            path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'nodejs', 'node.exe'),
+            path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'nodejs', 'node.exe'),
+            path.join(process.env.APPDATA || '', 'npm', 'node.exe')
+          ]
+        : [
+            '/usr/bin/node',
+            '/usr/local/bin/node',
+            '/opt/homebrew/bin/node',
+            '/snap/bin/node', // Snap packages
+          ];
+      
+      // 4. Check all common paths
+      for (const nodePath of commonPaths) {
+        if (fsSync.existsSync(nodePath)) {
+          console.log('Found Node.js at common path:', nodePath);
+          tryResolve(nodePath);
+          return;
+        }
+      }
+      
+      // 5. Last resort: try 'node' command
+      if (!resolved) {
+        console.warn('Node.js not found in any checked location, trying "node" command');
+        console.warn('This will fail if Node.js is not in PATH. Please install Node.js or ensure it is in your PATH.');
+        tryResolve('node');
+      }
+    }
+  });
+}
 
 ipcMain.handle('execute-code', async (event, code, userDataPath, magicComments = []) => {
   return new Promise((resolve) => {
@@ -449,12 +550,41 @@ try {
     const execScript = scriptHeader + code + scriptFooter;
     
     const scriptPath = path.join(require('os').tmpdir(), `runjs-${execId}.js`);
-    fs.writeFile(scriptPath, execScript, 'utf-8').then(() => {
-      const nodeProcess = spawn('node', [scriptPath], {
-        env: { 
-          ...process.env, 
-          NODE_PATH: path.join(userDataPath, 'node_modules')
-        },
+    fs.writeFile(scriptPath, execScript, 'utf-8').then(async () => {
+      // Find Node.js executable
+      const nodeExecutable = await findNodeExecutable();
+      
+      // Ensure we have a proper PATH for nvm
+      const env = { 
+        ...process.env,
+        NODE_PATH: path.join(userDataPath, 'node_modules')
+      };
+      
+      // Add nvm paths to PATH if they exist
+      const homeDir = process.env.HOME || process.env.USERPROFILE || '';
+      if (homeDir) {
+        const nvmBinPath = path.join(homeDir, '.nvm', 'versions', 'node');
+        if (fsSync.existsSync(nvmBinPath)) {
+          try {
+            const versions = fsSync.readdirSync(nvmBinPath);
+            if (versions.length > 0) {
+              // Use the latest version
+              const sortedVersions = versions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+              const latestVersionPath = path.join(nvmBinPath, sortedVersions[0], 'bin');
+              if (fsSync.existsSync(latestVersionPath)) {
+                env.PATH = `${latestVersionPath}:${env.PATH || ''}`;
+                console.log('Added nvm path to environment:', latestVersionPath);
+              }
+            }
+          } catch (e) {
+            console.log('Could not add nvm paths:', e.message);
+          }
+        }
+      }
+      
+      console.log('Executing with Node.js:', nodeExecutable);
+      const nodeProcess = spawn(nodeExecutable, [scriptPath], {
+        env: env,
         stdio: ['pipe', 'pipe', 'pipe']
       });
       
@@ -508,7 +638,14 @@ try {
       nodeProcess.on('error', (error) => {
         executionProcesses.delete(execId);
         fs.unlink(scriptPath).catch(() => {});
-        resolve({ output: [], error: { message: error.message }, value: undefined });
+        
+        let errorMessage = error.message;
+        if (error.code === 'ENOENT') {
+          errorMessage = `Node.js not found. Please install Node.js and ensure it is accessible.\n\nTried: ${nodeExecutable}\n\nYou can install Node.js from https://nodejs.org/ or using your system's package manager.`;
+        }
+        
+        console.error('Node.js execution error:', errorMessage);
+        resolve({ output: [], error: { message: errorMessage, code: error.code }, value: undefined });
       });
     }).catch(err => {
       resolve({ output: [], error: { message: err.message }, value: undefined });

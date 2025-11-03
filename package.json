@@ -20,7 +20,10 @@
     "nodejs",
     "developer-tools"
   ],
-  "author": "boadusamuel",
+  "author": {
+    "name": "boadusamuel",
+    "email": "boadusamuel@users.noreply.github.com"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/boadusamuel/jsTinker.git"
@@ -41,12 +44,27 @@
   "build": {
     "appId": "com.jstinker.app",
     "productName": "jsTinker",
+    "files": [
+      "src/**/*",
+      "scripts/**/*",
+      "styles/**/*",
+      "index.html",
+      "node_modules/monaco-editor/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "node_modules/monaco-editor/min/vs",
+        "to": "monaco-editor/vs",
+        "filter": ["**/*"]
+      }
+    ],
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "category": "Development"
+      "category": "Development",
+      "maintainer": "boadusamuel <boadusamuel@users.noreply.github.com>"
     },
     "win": {
       "target": [
