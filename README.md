@@ -253,8 +253,27 @@ jsTinker is designed as a desktop alternative to online JavaScript playgrounds, 
 
 ## System Requirements
 
-- **Operating System**: Linux, Windows, or macOS
-- **Node.js**: Version 16 or higher (for development)
+### Linux
+
+- **Operating System**: Any modern Linux distribution (Ubuntu, Debian, Fedora, etc.)
+- **Node.js**: Version 16 or higher **must be installed** on your system
+  - jsTinker requires Node.js to execute user code
+  - Install from [nodejs.org](https://nodejs.org/) or your distribution's package manager
+  - If using nvm, ensure Node.js is accessible in your PATH
+- **RAM**: 4GB minimum (8GB recommended)
+- **Disk Space**: 200MB for installation
+
+### Windows
+
+- **Operating System**: Windows 10 or later
+- **Node.js**: Version 16 or higher **must be installed** on your system
+- **RAM**: 4GB minimum (8GB recommended)
+- **Disk Space**: 200MB for installation
+
+### macOS
+
+- **Operating System**: macOS 10.13 or later
+- **Node.js**: Version 16 or higher **must be installed** on your system
 - **RAM**: 4GB minimum (8GB recommended)
 - **Disk Space**: 200MB for installation
 
@@ -262,11 +281,48 @@ jsTinker is designed as a desktop alternative to online JavaScript playgrounds, 
 
 ### For End Users
 
-**Linux**: Download the AppImage or .deb package from the [Releases](https://github.com/boadusamuel/jsTinker/releases) page.
+#### Linux
 
-**Windows**: Download the .exe installer or portable version.
+**Option 1: AppImage (Recommended)**
 
-**macOS**: Download the .dmg installer.
+1. Download the latest `jsTinker-*.AppImage` from the [Releases](https://github.com/boadusamuel/jsTinker/releases) page
+2. Make it executable:
+   ```bash
+   chmod +x jsTinker-*.AppImage
+   ```
+3. Run it:
+   ```bash
+   ./jsTinker-*.AppImage
+   ```
+   
+   Or double-click it in your file manager (if AppImage integration is enabled).
+
+**Option 2: .deb Package (Ubuntu/Debian)**
+
+1. Download the `.deb` file from the [Releases](https://github.com/boadusamuel/jsTinker/releases) page
+2. Install using:
+   ```bash
+   sudo dpkg -i jstinker_*.deb
+   ```
+3. Launch from your applications menu or run `jstinker` in terminal
+
+**Note:** AppImage requires Node.js to be installed on your system for code execution. See [System Requirements](#system-requirements) below.
+
+#### Windows
+
+Windows builds are not yet available. To build for Windows:
+1. Clone this repository on a Windows machine
+2. Run `npm install` and `npm run build`
+3. The `.exe` installer will be in the `dist/` directory
+
+#### macOS
+
+macOS builds are not yet available. To build for macOS:
+1. Clone this repository on a macOS machine
+2. Run `npm install` and `npm run build`
+3. The `.dmg` installer will be in the `dist/` directory
+
+**Note:** Cross-platform builds require building on each target platform. Linux builds (AppImage and .deb) are available in releases, while Windows and macOS builds need to be built on their respective platforms.
 
 ### For Developers
 
